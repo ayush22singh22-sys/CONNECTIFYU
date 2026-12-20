@@ -104,6 +104,15 @@
                                     <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                         <i class="fa-solid fa-circle-check mr-1.5"></i>Attendance Verified
                                     </span>
+                                {% elif reg.status == 'FLAGGED' %}
+                                    <div class="text-right">
+                                        <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                            <i class="fa-solid fa-flag mr-1.5"></i>Flagged / Rejected
+                                        </span>
+                                        {% if reg.review_note %}
+                                            <div class="text-[10px] text-rose-700 mt-1 italic">{{ reg.review_note }}</div>
+                                        {% endif %}
+                                    </div>
                                 {% elif reg.status == 'CHECKED_IN' %}
                                     <a href="{% url 'event_feedback' reg.id %}" class="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center">
                                         <i class="fa-solid fa-star mr-1.5"></i>Submit Feedback to Verify

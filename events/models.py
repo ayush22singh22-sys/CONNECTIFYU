@@ -43,8 +43,13 @@ class StudentProfile(models.Model):
     user        = models.OneToOneField(User, on_delete=models.CASCADE, related_name='student_profile')
     roll_number = models.CharField(max_length=30, unique=True)
     department  = models.CharField(max_length=150, blank=True)
-    year        = models.PositiveSmallIntegerField(choices=YEAR_CHOICES, default=1)
-    phone       = models.CharField(max_length=20, blank=True)
+    year          = models.PositiveSmallIntegerField(choices=YEAR_CHOICES, default=1)
+    phone         = models.CharField(max_length=20, blank=True)
+    profile_photo = models.ImageField(
+        upload_to='student_id_photos/',
+        null=True, blank=True,
+        help_text='Official student ID-card / profile reference photo for side-by-side attendance verification'
+    )
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} ({self.roll_number})"
@@ -356,6 +361,7 @@ class EventRegistration(models.Model):
         ('REGISTERED', 'Registered'),
         ('CHECKED_IN', 'Checked-In (Pending Feedback)'),
         ('VERIFIED', 'Verified Attendee (Attendance Confirmed)'),
+        ('FLAGGED', 'Flagged / Rejected by Faculty'),
     ]
 
     event = models.ForeignKey(EventProposal, on_delete=models.CASCADE, related_name='registrations')
@@ -371,6 +377,15 @@ class EventRegistration(models.Model):
         null=True, blank=True,
         help_text='Front-camera anti-proxy selfie captured at check-in'
     )
+    review_note = models.TextField(
+        blank=True,
+        help_text='Faculty review remark or reason if attendance was flagged/rejected'
+    )
+    reviewed_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL,
+        null=True, blank=True, related_name='reviewed_registrations'
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         unique_together = ('event', 'student')

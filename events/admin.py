@@ -50,9 +50,13 @@ class RollWhitelistAdmin(admin.ModelAdmin):
 
 @admin.register(StudentProfile)
 class StudentProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'roll_number', 'department', 'year', 'phone')
+    list_display = ('user', 'roll_number', 'department', 'year', 'phone', 'has_profile_photo')
     list_filter = ('year', 'department')
     search_fields = ('roll_number', 'user__username', 'user__first_name', 'user__last_name', 'department')
+
+    @admin.display(boolean=True, description='ID Photo')
+    def has_profile_photo(self, obj):
+        return bool(obj.profile_photo)
 
 
 @admin.register(StaffProfile)
@@ -93,9 +97,9 @@ class ApprovalLogAdmin(admin.ModelAdmin):
 
 @admin.register(EventRegistration)
 class EventRegistrationAdmin(admin.ModelAdmin):
-    list_display = ('event', 'student', 'role', 'status', 'registered_at', 'checked_in_at')
+    list_display = ('event', 'student', 'role', 'status', 'reviewed_by', 'registered_at', 'checked_in_at')
     list_filter = ('status', 'role')
-    search_fields = ('event__title', 'student__username')
+    search_fields = ('event__title', 'student__username', 'review_note')
 
 
 @admin.register(EventFeedback)

@@ -606,3 +606,74 @@ class SecurityAuditBugFixTestCase(TestCase):
             'password': 'password123',
         })
         self.assertEqual(res.status_code, 200)
+
+    def test_teacher_flag_and_reverify_attendance_workflow(self):
+        """Authorized faculty can flag/reject VERIFIED attendance (excluding from report) and restore it."""
+        from events.models import StudentProfile
+        now = timezone.now()
+        sp = StudentProfile.objects.create(
+            user=self.student1,
+            roll_number='21BCSE101',
+            department='CSE',
+            year=2,
+            profile_photo=SimpleUploadedFile('id_photo.png', b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82', content_type='image/png'),
+        )
+        proposal = EventProposal.objects.create(
+            title='Cross Check Event',
+            description='Test',
+            proposer=self.faculty,
+            organizing_unit=self.dept_cse,
+            start_date=now + timedelta(days=1),
+            end_date=now + timedelta(days=2),
+            venue='Auditorium',
+            status='APPROVED',
+        )
+        reg = EventRegistration.objects.create(
+            event=proposal,
+            student=self.student1,
+            role='PARTICIPANT',
+            status='VERIFIED',
+            checked_in_at=now,
+        )
+        EventFeedback.objects.create(
+            registration=reg, rating_overall=5, rating_content=5, rating_speaker=5, comments='Great!'
+        )
+
+        # 1. Student is blocked (403) from flagging attendance
+        self.client.login(username='student1', password='password123')
+        res_stu = self.client.post(f'/registrations/{reg.id}/review/', {'action': 'FLAG', 'review_note': 'hack'})
+        self.assertEqual(res_stu.status_code, 403)
+        reg.refresh_from_db()
+        self.assertEqual(reg.status, 'VERIFIED')
+
+        # 2. Coordinator sees side-by-side ID Photo and can FLAG with reason
+        self.client.login(username='faculty_user', password='password123')
+        detail_res = self.client.get(f'/proposals/{proposal.id}/')
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertContains(detail_res, 'Official ID Photo vs. Live Selfie')
+        self.assertContains(detail_res, sp.profile_photo.url)
+
+        flag_res = self.client.post(f'/registrations/{reg.id}/review/', {
+            'action': 'FLAG',
+            'review_note': 'Face mismatch with official ID card',
+        })
+        self.assertEqual(flag_res.status_code, 302)
+        reg.refresh_from_db()
+        self.assertEqual(reg.status, 'FLAGGED')
+        self.assertEqual(reg.reviewed_by, self.faculty)
+        self.assertIn('Face mismatch', reg.review_note)
+
+        # 3. Compliance report excludes FLAGGED from total_verified
+        report_res = self.client.get(f'/proposals/{proposal.id}/compliance-report/')
+        self.assertEqual(report_res.status_code, 200)
+        self.assertEqual(report_res.context['stats']['total_verified'], 0)
+        self.assertEqual(report_res.context['stats']['total_flagged'], 1)
+
+        # 4. Coordinator can re-verify/restore back to VERIFIED (since feedback exists)
+        restore_res = self.client.post(f'/registrations/{reg.id}/review/', {'action': 'VERIFY'})
+        self.assertEqual(restore_res.status_code, 302)
+        reg.refresh_from_db()
+        self.assertEqual(reg.status, 'VERIFIED')
+
+        # Clean up temp ID photo file
+        sp.profile_photo.delete(save=False)

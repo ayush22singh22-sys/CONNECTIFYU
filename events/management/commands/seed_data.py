@@ -82,10 +82,45 @@ class Command(BaseCommand):
 
             # Seed StudentProfile or StaffProfile
             if role == 'STUDENT':
-                StudentProfile.objects.get_or_create(
+                sp, _ = StudentProfile.objects.get_or_create(
                     user=user,
                     defaults={'roll_number': roll_or_emp, 'department': dept, 'year': 1}
                 )
+                # Generate an official-looking demo student ID reference photo if missing
+                if not sp.profile_photo:
+                    import io as _io
+                    from PIL import Image as _Image, ImageDraw as _ImageDraw
+                    from django.core.files.base import ContentFile as _ContentFile
+
+                    palette = [
+                        (16, 52, 48),   # ITM Dark Pine
+                        (32, 137, 123), # ITM Primary Teal
+                        (30, 64, 175),  # Deep Blue
+                        (126, 34, 206), # Plum
+                        (153, 27, 27),  # Crimson
+                    ]
+                    idx = sum(ord(c) for c in username) % len(palette)
+                    bg = palette[idx]
+                    card = _Image.new('RGB', (240, 280), color=(241, 245, 249))
+                    d = _ImageDraw.Draw(card)
+                    # Top ID stripe
+                    d.rectangle((0, 0, 240, 42), fill=bg)
+                    d.text((16, 14), "ITM GWALIOR ID", fill=(255, 255, 255))
+                    # Head & shoulders silhouette
+                    d.ellipse((78, 62, 162, 146), fill=bg)
+                    d.pieslice((38, 152, 202, 290), start=180, end=360, fill=bg)
+                    # Bottom roll banner
+                    d.rectangle((0, 232, 240, 280), fill=(15, 23, 42))
+                    d.text((16, 242), f"{first} {last}"[:24], fill=(255, 255, 255))
+                    d.text((16, 258), roll_or_emp, fill=(252, 211, 77))
+
+                    buf = _io.BytesIO()
+                    card.save(buf, format='PNG')
+                    sp.profile_photo.save(
+                        f"id_{roll_or_emp.lower()}.png",
+                        _ContentFile(buf.getvalue()),
+                        save=True,
+                    )
                 # Seed whitelist entry as USED
                 RollWhitelist.objects.get_or_create(
                     roll_number=roll_or_emp,

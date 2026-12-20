@@ -86,7 +86,7 @@
                 2. Attendance & Anti-Proxy Verification Metrics
             </h2>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
                 <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
                     <div class="text-2xl font-black text-slate-900">{{ proposal.expected_attendees }}</div>
                     <div class="text-[10px] uppercase font-bold text-slate-500 mt-1">Expected Capacity</div>
@@ -102,6 +102,10 @@
                 <div class="p-4 bg-emerald-50 rounded-xl border border-emerald-200">
                     <div class="text-2xl font-black text-emerald-700">{{ stats.total_verified }}</div>
                     <div class="text-[10px] uppercase font-bold text-emerald-800 mt-1">Feedback Verified</div>
+                </div>
+                <div class="p-4 bg-rose-50 rounded-xl border border-rose-200">
+                    <div class="text-2xl font-black text-rose-700">{{ stats.total_flagged }}</div>
+                    <div class="text-[10px] uppercase font-bold text-rose-800 mt-1">Flagged / Rejected</div>
                 </div>
             </div>
 

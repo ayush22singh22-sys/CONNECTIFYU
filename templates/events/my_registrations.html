@@ -56,6 +56,10 @@
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                         <i class="fa-solid fa-circle-check mr-1.5"></i>Attendance Verified
                                     </span>
+                                {% elif reg.status == 'FLAGGED' %}
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                        <i class="fa-solid fa-flag mr-1.5"></i>Flagged / Rejected by Faculty
+                                    </span>
                                 {% elif reg.status == 'CHECKED_IN' %}
                                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
                                         <i class="fa-solid fa-clock-rotate-left mr-1.5"></i>Checked-In (Pending Feedback)
@@ -93,6 +97,10 @@
                                 {% elif reg.status == 'VERIFIED' %}
                                     <span class="text-xs text-slate-400 font-medium">
                                         <i class="fa-solid fa-certificate text-emerald-500 mr-1"></i>Official record compliant
+                                    </span>
+                                {% elif reg.status == 'FLAGGED' %}
+                                    <span class="text-[11px] text-rose-700 font-medium italic">
+                                        {{ reg.review_note|default:"Contact event coordinator for review" }}
                                     </span>
                                 {% endif %}
                             </div>

@@ -438,6 +438,10 @@
                     <span class="block text-[10px] font-bold uppercase text-indigo-600">Verified</span>
                     <span class="text-base font-black text-indigo-800">{{ roster_stats.total_verified }}</span>
                 </div>
+                <div class="px-4 py-2 bg-rose-50 rounded-xl border border-rose-200 text-center">
+                    <span class="block text-[10px] font-bold uppercase text-rose-600">Flagged</span>
+                    <span class="text-base font-black text-rose-800">{{ roster_stats.total_flagged }}</span>
+                </div>
                 <div class="px-4 py-2 bg-amber-50 rounded-xl border border-amber-200 text-center">
                     <span class="block text-[10px] font-bold uppercase text-amber-700">Turnout</span>
                     <span class="text-base font-black text-amber-900">{{ roster_stats.turnout_pct }}%</span>
@@ -473,18 +477,18 @@
                         <table class="w-full text-left border-collapse text-xs">
                             <thead class="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-200">
                                 <tr>
-                                    <th class="py-3 px-4">Student & Roll No</th>
+                                    <th class="py-3 px-4">Student &amp; Roll No</th>
                                     <th class="py-3 px-4">Department</th>
                                     <th class="py-3 px-4">Role</th>
-                                    <th class="py-3 px-4">Check-in Selfie</th>
+                                    <th class="py-3 px-4 text-center">Official ID Photo vs. Live Selfie</th>
                                     <th class="py-3 px-4">Check-in Time</th>
                                     <th class="py-3 px-4">Feedback / Rating</th>
-                                    <th class="py-3 px-4 text-right">Verification Status</th>
+                                    <th class="py-3 px-4 text-right">Status &amp; Faculty Review</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 {% for reg in attended_students %}
-                                    <tr class="hover:bg-slate-50/80 transition">
+                                    <tr class="{% if reg.status == 'FLAGGED' %}bg-rose-50/60 hover:bg-rose-50{% else %}hover:bg-slate-50/80{% endif %} transition">
                                         <td class="py-3 px-4">
                                             <div class="font-bold text-slate-900">{{ reg.student.get_full_name|default:reg.student.username }}</div>
                                             <div class="text-[11px] text-slate-500 font-mono">{{ reg.student.profile.roll_or_emp_id|default:reg.student.username }}</div>
@@ -501,17 +505,41 @@
                                             </span>
                                         </td>
                                         <td class="py-3 px-4">
-                                            {% if reg.selfie_image %}
-                                                {% if reg.selfie_image.name|slice:":5" == "data:" %}
-                                                    <img src="{{ reg.selfie_image.name }}" alt="Selfie" class="w-10 h-10 rounded-lg object-cover border border-slate-300 shadow-2xs hover:scale-150 transition cursor-pointer">
-                                                {% else %}
-                                                    <a href="{{ reg.selfie_image.url }}" target="_blank" title="Open full-size selfie">
-                                                        <img src="{{ reg.selfie_image.url }}" alt="Selfie" class="w-10 h-10 rounded-lg object-cover border border-slate-300 shadow-2xs hover:scale-150 transition cursor-pointer">
-                                                    </a>
-                                                {% endif %}
-                                            {% else %}
-                                                <span class="text-[11px] text-slate-400 italic">No selfie captured</span>
-                                            {% endif %}
+                                            <div class="flex items-center justify-center gap-2">
+                                                <!-- Official Student ID / Profile Reference Photo -->
+                                                <div class="text-center">
+                                                    {% if reg.student.student_profile.profile_photo %}
+                                                        <a href="{{ reg.student.student_profile.profile_photo.url }}" target="_blank" title="Open full-size Official ID Photo">
+                                                            <img src="{{ reg.student.student_profile.profile_photo.url }}" alt="ID Photo" class="w-12 h-14 rounded-lg object-cover border-2 border-indigo-300 shadow-2xs hover:scale-125 transition cursor-pointer bg-slate-100">
+                                                        </a>
+                                                    {% else %}
+                                                        <div class="w-12 h-14 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[9px] text-slate-400 font-semibold leading-tight px-0.5">
+                                                            No ID Photo
+                                                        </div>
+                                                    {% endif %}
+                                                    <span class="block text-[9px] font-bold uppercase text-indigo-700 mt-0.5">ID Photo</span>
+                                                </div>
+
+                                                <span class="text-[10px] font-black text-slate-400">vs</span>
+
+                                                <!-- Live Check-In Selfie -->
+                                                <div class="text-center">
+                                                    {% if reg.selfie_image %}
+                                                        {% if reg.selfie_image.name|slice:":5" == "data:" %}
+                                                            <img src="{{ reg.selfie_image.name }}" alt="Live Selfie" class="w-12 h-14 rounded-lg object-cover border-2 {% if reg.status == 'FLAGGED' %}border-rose-400{% else %}border-emerald-400{% endif %} shadow-2xs hover:scale-125 transition cursor-pointer">
+                                                        {% else %}
+                                                            <a href="{{ reg.selfie_image.url }}" target="_blank" title="Open full-size Live Check-In Selfie">
+                                                                <img src="{{ reg.selfie_image.url }}" alt="Live Selfie" class="w-12 h-14 rounded-lg object-cover border-2 {% if reg.status == 'FLAGGED' %}border-rose-400{% else %}border-emerald-400{% endif %} shadow-2xs hover:scale-125 transition cursor-pointer">
+                                                            </a>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        <div class="w-12 h-14 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[9px] text-slate-400 font-semibold">
+                                                            None
+                                                        </div>
+                                                    {% endif %}
+                                                    <span class="block text-[9px] font-bold uppercase {% if reg.status == 'FLAGGED' %}text-rose-700{% else %}text-emerald-700{% endif %} mt-0.5">Selfie</span>
+                                                </div>
+                                            </div>
                                         </td>
                                         <td class="py-3 px-4 text-slate-600 font-mono text-[11px]">
                                             {{ reg.checked_in_at|date:"M d, H:i:s"|default:"N/A" }}
@@ -538,15 +566,52 @@
                                             {% endif %}
                                         </td>
                                         <td class="py-3 px-4 text-right">
-                                            {% if reg.status == 'VERIFIED' %}
-                                                <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-lg border border-emerald-200">
-                                                    <i class="fa-solid fa-circle-check mr-1"></i>VERIFIED
-                                                </span>
-                                            {% else %}
-                                                <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[10px] font-black rounded-lg border border-amber-200">
-                                                    <i class="fa-solid fa-camera mr-1"></i>CHECKED-IN
-                                                </span>
-                                            {% endif %}
+                                            <div class="flex flex-col items-end gap-1.5">
+                                                {% if reg.status == 'VERIFIED' %}
+                                                    <span class="px-2.5 py-1 bg-emerald-100 text-emerald-800 text-[10px] font-black rounded-lg border border-emerald-200">
+                                                        <i class="fa-solid fa-circle-check mr-1"></i>VERIFIED
+                                                    </span>
+                                                {% elif reg.status == 'FLAGGED' %}
+                                                    <span class="px-2.5 py-1 bg-rose-100 text-rose-800 text-[10px] font-black rounded-lg border border-rose-300">
+                                                        <i class="fa-solid fa-flag mr-1"></i>FLAGGED / REJECTED
+                                                    </span>
+                                                    {% if reg.review_note %}
+                                                        <p class="text-[10px] text-rose-700 italic max-w-[180px] text-right leading-tight">
+                                                            &ldquo;{{ reg.review_note }}&rdquo;
+                                                        </p>
+                                                    {% endif %}
+                                                    {% if reg.reviewed_by %}
+                                                        <span class="text-[9px] text-slate-400">
+                                                            By {{ reg.reviewed_by.get_full_name|default:reg.reviewed_by.username }}{% if reg.reviewed_at %} &bull; {{ reg.reviewed_at|date:"M d, H:i" }}{% endif %}
+                                                        </span>
+                                                    {% endif %}
+                                                {% else %}
+                                                    <span class="px-2.5 py-1 bg-amber-100 text-amber-800 text-[10px] font-black rounded-lg border border-amber-200">
+                                                        <i class="fa-solid fa-camera mr-1"></i>CHECKED-IN
+                                                    </span>
+                                                {% endif %}
+
+                                                {% if can_review_attendance %}
+                                                    {% if reg.status == 'FLAGGED' %}
+                                                        <form method="POST" action="{% url 'review_attendance' reg.id %}" class="inline">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="action" value="VERIFY">
+                                                            <button type="submit" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold rounded-lg shadow-2xs transition">
+                                                                <i class="fa-solid fa-rotate-left mr-1"></i>Re-Verify
+                                                            </button>
+                                                        </form>
+                                                    {% else %}
+                                                        <form method="POST" action="{% url 'review_attendance' reg.id %}" onsubmit="const r = prompt('Reason for flagging/rejecting this attendance (optional):', 'Selfie does not match official ID photo'); if (r === null) return false; this.review_note.value = r; return true;" class="inline">
+                                                            {% csrf_token %}
+                                                            <input type="hidden" name="action" value="FLAG">
+                                                            <input type="hidden" name="review_note" value="">
+                                                            <button type="submit" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-300 text-[10px] font-bold rounded-lg transition">
+                                                                <i class="fa-solid fa-flag mr-1"></i>Flag / Reject
+                                                            </button>
+                                                        </form>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </div>
                                         </td>
                                     </tr>
                                 {% endfor %}
@@ -593,7 +658,7 @@
                             </thead>
                             <tbody class="divide-y divide-slate-100">
                                 {% for reg in all_registrations %}
-                                    <tr class="hover:bg-slate-50/80 transition">
+                                    <tr class="{% if reg.status == 'FLAGGED' %}bg-rose-50/60 hover:bg-rose-50{% else %}hover:bg-slate-50/80{% endif %} transition">
                                         <td class="py-3 px-4 font-bold text-slate-900">
                                             {{ reg.student.get_full_name|default:reg.student.username }}
                                         </td>
@@ -618,6 +683,10 @@
                                             {% if reg.status == 'VERIFIED' %}
                                                 <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 text-[10px] font-bold rounded">
                                                     Verified (Attended + Feedback)
+                                                </span>
+                                            {% elif reg.status == 'FLAGGED' %}
+                                                <span class="px-2 py-0.5 bg-rose-100 text-rose-800 text-[10px] font-bold rounded border border-rose-200">
+                                                    Flagged / Rejected by Faculty
                                                 </span>
                                             {% elif reg.status == 'CHECKED_IN' %}
                                                 <span class="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-bold rounded">

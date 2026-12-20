@@ -537,21 +537,33 @@ def proposal_detail_view(request, proposal_id):
             'status': status,
         })
 
-    all_registrations = proposal.registrations.all().select_related('student', 'student__profile', 'feedback').order_by('-registered_at')
-    attended_students = [r for r in all_registrations if r.status in ['CHECKED_IN', 'VERIFIED']]
+    all_registrations = proposal.registrations.all().select_related(
+        'student', 'student__profile', 'student__student_profile', 'feedback', 'reviewed_by'
+    ).order_by('-registered_at')
+    attended_students = [r for r in all_registrations if r.status in ['CHECKED_IN', 'VERIFIED', 'FLAGGED']]
     verified_students = [r for r in all_registrations if r.status == 'VERIFIED']
+    flagged_students = [r for r in all_registrations if r.status == 'FLAGGED']
+
+    can_review_attendance = (
+        is_proposer
+        or request.user.is_superuser
+        or user_role in ['DIRECTOR', 'DEAN_ACADEMICS', 'DEAN_ACCOUNTS', 'DEAN_RESEARCH']
+        or (user_role == 'HOD' and proposal.organizing_unit.head == request.user)
+    )
 
     roster_stats = {
         'total_registered': len(all_registrations),
-        'total_attended': len(attended_students),
+        'total_attended': len([r for r in all_registrations if r.status in ['CHECKED_IN', 'VERIFIED']]),
         'total_verified': len(verified_students),
-        'turnout_pct': round((len(attended_students) / len(all_registrations) * 100), 1) if all_registrations else 0,
+        'total_flagged': len(flagged_students),
+        'turnout_pct': round((len(verified_students) / len(all_registrations) * 100), 1) if all_registrations else 0,
     }
 
     context = {
         'proposal': proposal,
         'is_approver': is_approver,
         'is_proposer': is_proposer,
+        'can_review_attendance': can_review_attendance,
         'logs': logs,
         'logistics': logistics,
         'stages': stages,
@@ -1149,7 +1161,7 @@ def checkin_view(request):
                 return redirect('event_public_detail', proposal_id=proposal.id)
 
             # Duplicate check-in block
-            if reg.status in ('CHECKED_IN', 'VERIFIED'):
+            if reg.status in ('CHECKED_IN', 'VERIFIED', 'FLAGGED'):
                 messages.info(request, f"You have already checked in to '{proposal.title}'. Your attendance status is: {reg.get_status_display()}.")
                 if reg.status == 'CHECKED_IN' and not hasattr(reg, 'feedback'):
                     return redirect('event_feedback', registration_id=reg.id)
@@ -1214,6 +1226,59 @@ def feedback_view(request, registration_id):
     return render(request, 'events/feedback.html', {'registration': reg})
 
 
+@login_required
+@require_POST
+def review_attendance_view(request, registration_id):
+    """
+    Allows authorized faculty/coordinator/HOD/Dean/Director/Superuser to
+    manually flag/reject suspicious attendance (e.g., selfie doesn't match official ID photo)
+    or re-verify/restore previously flagged attendance.
+    """
+    reg = get_object_or_404(
+        EventRegistration.objects.select_related('event', 'event__organizing_unit', 'student'),
+        id=registration_id,
+    )
+    proposal = reg.event
+    user = request.user
+    user_role = _get_user_role(user)
+
+    is_authorized = (
+        proposal.proposer == user
+        or user.is_superuser
+        or user_role in ['DIRECTOR', 'DEAN_ACADEMICS', 'DEAN_ACCOUNTS', 'DEAN_RESEARCH']
+        or (user_role == 'HOD' and proposal.organizing_unit.head == user)
+    )
+    if not is_authorized:
+        return HttpResponseForbidden("Access Denied: Only authorized faculty or institutional heads can review attendance.")
+
+    if reg.status == 'REGISTERED':
+        messages.error(request, "Cannot review attendance before the student has checked in.")
+        return redirect('proposal_detail', proposal_id=proposal.id)
+
+    action = request.POST.get('action', '').strip().upper()
+    reason = request.POST.get('review_note', '').strip()
+    student_label = reg.student.get_full_name() or reg.student.username
+
+    if action == 'FLAG':
+        reg.status = 'FLAGGED'
+        reg.review_note = reason or 'Selfie did not match official student ID reference photo.'
+        reg.reviewed_by = user
+        reg.reviewed_at = timezone.now()
+        reg.save(update_fields=['status', 'review_note', 'reviewed_by', 'reviewed_at'])
+        messages.warning(request, f"Flagged attendance for {student_label} as rejected/suspicious.")
+    elif action == 'VERIFY':
+        reg.status = 'VERIFIED' if hasattr(reg, 'feedback') else 'CHECKED_IN'
+        reg.review_note = reason
+        reg.reviewed_by = user
+        reg.reviewed_at = timezone.now()
+        reg.save(update_fields=['status', 'review_note', 'reviewed_by', 'reviewed_at'])
+        messages.success(request, f"Restored attendance status for {student_label} to {reg.get_status_display()}.")
+    else:
+        messages.error(request, f"Invalid attendance review action: '{action}'.")
+
+    return redirect('proposal_detail', proposal_id=proposal.id)
+
+
 # --- Compliance & Audit Reporting ---
 
 @login_required
@@ -1239,6 +1304,7 @@ def compliance_report_view(request, proposal_id):
     total_registered = registrations.count()
     total_checked_in = registrations.filter(status__in=['CHECKED_IN', 'VERIFIED']).count()
     total_verified = registrations.filter(status='VERIFIED').count()
+    total_flagged = registrations.filter(status='FLAGGED').count()
 
     feedbacks = EventFeedback.objects.filter(registration__event=proposal)
     avg_ratings = feedbacks.aggregate(
@@ -1258,6 +1324,7 @@ def compliance_report_view(request, proposal_id):
             'total_registered': total_registered,
             'total_checked_in': total_checked_in,
             'total_verified': total_verified,
+            'total_flagged': total_flagged,
             'attendance_rate': round((total_verified / total_registered * 100), 1) if total_registered > 0 else 0,
             'budget_variance': budget_variance,
             'avg_overall': round(avg_ratings['avg_overall'] or 0, 1),

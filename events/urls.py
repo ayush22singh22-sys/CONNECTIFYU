@@ -33,6 +33,7 @@ urlpatterns = [
     path('events/<int:proposal_id>/rotating-qr-api/', views.rotating_qr_api_view, name='rotating_qr_api'),
     path('events/checkin/', views.checkin_view, name='checkin'),
     path('registrations/<int:registration_id>/feedback/', views.feedback_view, name='event_feedback'),
+    path('registrations/<int:registration_id>/review/', views.review_attendance_view, name='review_attendance'),
 
     # Compliance & Audit Reports
     path('proposals/<int:proposal_id>/compliance-report/', views.compliance_report_view, name='compliance_report'),

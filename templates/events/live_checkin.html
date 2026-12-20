@@ -159,6 +159,10 @@
                                     <span class="inline-flex items-center text-emerald-700 font-bold">
                                         <i class="fa-solid fa-circle-check mr-1.5"></i>Verified
                                     </span>
+                                {% elif reg.status == 'FLAGGED' %}
+                                    <span class="inline-flex items-center text-rose-700 font-bold">
+                                        <i class="fa-solid fa-flag mr-1.5"></i>Flagged
+                                    </span>
                                 {% elif reg.status == 'CHECKED_IN' %}
                                     <span class="inline-flex items-center text-amber-700 font-bold">
                                         <i class="fa-solid fa-camera mr-1.5"></i>Selfie Submitted
@@ -255,6 +259,9 @@
                             if (a.status === 'VERIFIED') {
                                 statusSpan.className = 'inline-flex items-center text-emerald-700 font-bold';
                                 statusSpan.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i>Verified';
+                            } else if (a.status === 'FLAGGED') {
+                                statusSpan.className = 'inline-flex items-center text-rose-700 font-bold';
+                                statusSpan.innerHTML = '<i class="fa-solid fa-flag mr-1.5"></i>Flagged';
                             } else if (a.status === 'CHECKED_IN') {
                                 statusSpan.className = 'inline-flex items-center text-amber-700 font-bold';
                                 statusSpan.innerHTML = '<i class="fa-solid fa-camera mr-1.5"></i>Selfie Submitted';
