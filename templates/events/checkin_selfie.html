@@ -41,8 +41,11 @@
             {% else %}
                 <div class="text-left">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Check-in Token / QR Key</label>
-                    <input type="text" name="token" id="selfieToken" required value="{{ token }}" placeholder="Paste event checkin token" 
+                    <input type="text" name="token" id="selfieToken" required value="{{ token }}" placeholder="Paste live token or scanned check-in URL" 
                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <p class="text-[10px] text-slate-400 mt-1">
+                        For anti-proxy security, tokens are only displayed on the organizer's live projector screen (rotates every 20 seconds).
+                    </p>
                 </div>
             {% endif %}
             <input type="hidden" name="selfie_image" id="selfieDataInput">
@@ -54,6 +57,9 @@
                 
                 <!-- Captured snapshot canvas -->
                 <canvas id="snapshotCanvas" class="hidden w-full h-full object-cover"></canvas>
+
+                <!-- Fallback uploaded image preview -->
+                <img id="fallbackPreview" alt="Uploaded selfie preview" class="hidden w-full h-full object-cover">
 
                 <!-- Camera permission banner / loading state -->
                 <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 p-4 bg-slate-900/90 space-y-2">
@@ -174,6 +180,12 @@
 
     function retakePhoto() {
         canvas.classList.add('hidden');
+        const fallbackPreview = document.getElementById('fallbackPreview');
+        if (fallbackPreview) {
+            fallbackPreview.classList.add('hidden');
+            fallbackPreview.src = '';
+        }
+        if (fallbackFileInput) fallbackFileInput.value = '';
         video.classList.remove('hidden');
         snapBtn.classList.remove('hidden');
         retakeControls.classList.add('hidden');
@@ -187,6 +199,11 @@
                 const reader = new FileReader();
                 reader.onload = function(evt) {
                     selfieInput.value = evt.target.result;
+                    const fallbackPreview = document.getElementById('fallbackPreview');
+                    if (fallbackPreview) {
+                        fallbackPreview.src = evt.target.result;
+                        fallbackPreview.classList.remove('hidden');
+                    }
                     placeholder.classList.add('hidden');
                     video.classList.add('hidden');
                     canvas.classList.add('hidden');

@@ -65,7 +65,7 @@
                 <span class="text-slate-400 text-[11px] font-semibold uppercase tracking-wider mr-2">Timeline:</span>
                 <button type="submit" name="date" value="upcoming"
                     class="px-3 py-1 rounded-lg font-semibold transition {% if selected_date == 'upcoming' or not selected_date %}bg-itm-tutu text-itm-plum border border-itm-border font-bold{% else %}text-slate-600 hover:bg-slate-50{% endif %}">
-                    Upcoming ({{ total_count }})
+                    Upcoming ({{ upcoming_count }})
                 </button>
                 <button type="submit" name="date" value="all"
                     class="px-3 py-1 rounded-lg font-semibold transition {% if selected_date == 'all' %}bg-itm-tutu text-itm-plum border border-itm-border font-bold{% else %}text-slate-600 hover:bg-slate-50{% endif %}">

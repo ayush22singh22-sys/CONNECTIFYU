@@ -487,3 +487,122 @@ class SecurityAuditBugFixTestCase(TestCase):
         proposal.refresh_from_db()
         self.assertEqual(proposal.current_stage_index, 0)
         self.assertEqual(proposal.status, 'UNDER_REVIEW')
+
+    # --- Pre-Presentation Fixes Regression Tests ---
+    def test_publish_with_unsplash_preset_url_succeeds(self):
+        """Preset banner URLs with query parameters publish cleanly."""
+        now = timezone.now()
+        proposal = EventProposal.objects.create(
+            title='Preset Publish Event',
+            description='Test',
+            proposer=self.faculty,
+            organizing_unit=self.dept_cse,
+            start_date=now + timedelta(days=5),
+            end_date=now + timedelta(days=6),
+            venue='Auditorium',
+            status='APPROVED_PENDING_PUBLISH',
+        )
+        self.client.login(username='faculty_user', password='password123')
+        res = self.client.post(f'/proposals/{proposal.id}/publish/', {
+            'poster_preset': 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=800&q=80'
+        })
+        self.assertEqual(res.status_code, 302)
+        proposal.refresh_from_db()
+        self.assertEqual(proposal.status, 'APPROVED')
+        self.assertIn('images.unsplash.com', proposal.poster_data_uri)
+
+    def test_rotating_qr_api_returns_checkin_url_and_attendees(self):
+        """Rotating QR API returns live checkin_url and attendee roster."""
+        now = timezone.now()
+        proposal = EventProposal.objects.create(
+            title='Live QR API Event',
+            description='Test',
+            proposer=self.faculty,
+            organizing_unit=self.dept_cse,
+            start_date=now + timedelta(days=2),
+            end_date=now + timedelta(days=3),
+            venue='Hall 1',
+            status='APPROVED',
+        )
+        EventRegistration.objects.create(event=proposal, student=self.student1, role='PARTICIPANT', status='REGISTERED')
+        self.client.login(username='faculty_user', password='password123')
+        res = self.client.get(f'/events/{proposal.id}/rotating-qr-api/')
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertIn('checkin_url', data)
+        self.assertIn(data['token'], data['checkin_url'])
+        self.assertIn('attendees', data)
+        self.assertEqual(len(data['attendees']), 1)
+
+    def test_live_qr_blocked_for_unpublished_event(self):
+        """Unpublished proposals cannot project live QR codes."""
+        now = timezone.now()
+        proposal = EventProposal.objects.create(
+            title='Unpublished Event',
+            description='Test',
+            proposer=self.faculty,
+            organizing_unit=self.dept_cse,
+            start_date=now + timedelta(days=2),
+            end_date=now + timedelta(days=3),
+            venue='Hall 2',
+            status='UNDER_REVIEW',
+        )
+        self.client.login(username='faculty_user', password='password123')
+        res = self.client.get(f'/events/{proposal.id}/live/')
+        self.assertEqual(res.status_code, 302)
+        api_res = self.client.get(f'/events/{proposal.id}/rotating-qr-api/')
+        self.assertEqual(api_res.status_code, 400)
+
+    def test_checkin_requires_preregistration_and_selfie(self):
+        """Valid rotating QR still blocks missing selfie and unregistered students."""
+        import base64
+        now = timezone.now()
+        proposal = EventProposal.objects.create(
+            title='Strict Checkin Event',
+            description='Test',
+            proposer=self.faculty,
+            organizing_unit=self.dept_cse,
+            start_date=now + timedelta(days=1),
+            end_date=now + timedelta(days=2),
+            venue='Hall 3',
+            status='APPROVED',
+        )
+        valid_token, _ = proposal.get_rotating_qr_token()
+        tiny_png = 'data:image/png;base64,' + base64.b64encode(
+            b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82'
+        ).decode()
+
+        self.client.login(username='student1', password='password123')
+        # 1. Missing selfie rejected even before registration check
+        res_no_selfie = self.client.post('/events/checkin/', {'token': valid_token, 'selfie_image': ''})
+        self.assertEqual(res_no_selfie.status_code, 200)
+        self.assertFalse(EventRegistration.objects.filter(event=proposal, student=self.student1).exists())
+
+        # 2. Unregistered student with selfie still blocked
+        res_unreg = self.client.post('/events/checkin/', {'token': valid_token, 'selfie_image': tiny_png})
+        self.assertEqual(res_unreg.status_code, 302)
+        self.assertFalse(EventRegistration.objects.filter(event=proposal, student=self.student1).exists())
+
+        # 3. Registered student with selfie succeeds and saves file in media/
+        EventRegistration.objects.create(event=proposal, student=self.student1, role='PARTICIPANT', status='REGISTERED')
+        res_ok = self.client.post('/events/checkin/', {'token': valid_token, 'selfie_image': tiny_png})
+        self.assertEqual(res_ok.status_code, 302)
+        reg = EventRegistration.objects.get(event=proposal, student=self.student1)
+        self.assertEqual(reg.status, 'CHECKED_IN')
+        self.assertTrue(reg.selfie_image.name.startswith('selfies/'))
+        # Clean up test file created on disk
+        reg.selfie_image.delete(save=False)
+
+    def test_register_invalid_year_handled_gracefully(self):
+        """Non-numeric academic year does not trigger a 500 error."""
+        res = self.client.post('/register/', {
+            'username': 'badyearuser',
+            'first_name': 'Bad',
+            'last_name': 'Year',
+            'email': 'badyear@college.ac.in',
+            'roll_no': '22BCSE999',
+            'department': 'CSE',
+            'year': 'not-a-number',
+            'password': 'password123',
+        })
+        self.assertEqual(res.status_code, 200)

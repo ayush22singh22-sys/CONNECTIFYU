@@ -460,9 +460,11 @@
                         </span>
                     </div>
                     {% if is_proposer or user.is_superuser %}
-                        <a href="{% url 'live_event' proposal.id %}" class="text-xs font-bold text-brand-600 hover:text-brand-800 flex items-center">
-                            Open Projector Scanner Screen <i class="fa-solid fa-arrow-right ml-1 text-[10px]"></i>
-                        </a>
+                        {% if proposal.status == 'APPROVED' or proposal.status == 'COMPLETED' %}
+                            <a href="{% url 'live_event' proposal.id %}" class="text-xs font-bold text-brand-600 hover:text-brand-800 flex items-center">
+                                Open Projector Scanner Screen <i class="fa-solid fa-arrow-right ml-1 text-[10px]"></i>
+                            </a>
+                        {% endif %}
                     {% endif %}
                 </div>
 
@@ -485,7 +487,7 @@
                                     <tr class="hover:bg-slate-50/80 transition">
                                         <td class="py-3 px-4">
                                             <div class="font-bold text-slate-900">{{ reg.student.get_full_name|default:reg.student.username }}</div>
-                                            <div class="text-[11px] text-slate-500 font-mono">{{ reg.student.profile.roll_number|default:reg.student.username }}</div>
+                                            <div class="text-[11px] text-slate-500 font-mono">{{ reg.student.profile.roll_or_emp_id|default:reg.student.username }}</div>
                                         </td>
                                         <td class="py-3 px-4 font-medium text-slate-700">
                                             {{ reg.student.profile.department|default:"Engineering" }}
@@ -500,7 +502,13 @@
                                         </td>
                                         <td class="py-3 px-4">
                                             {% if reg.selfie_image %}
-                                                <img src="{{ reg.selfie_image }}" alt="Selfie" class="w-10 h-10 rounded-lg object-cover border border-slate-300 shadow-2xs hover:scale-150 transition cursor-pointer">
+                                                {% if reg.selfie_image.name|slice:":5" == "data:" %}
+                                                    <img src="{{ reg.selfie_image.name }}" alt="Selfie" class="w-10 h-10 rounded-lg object-cover border border-slate-300 shadow-2xs hover:scale-150 transition cursor-pointer">
+                                                {% else %}
+                                                    <a href="{{ reg.selfie_image.url }}" target="_blank" title="Open full-size selfie">
+                                                        <img src="{{ reg.selfie_image.url }}" alt="Selfie" class="w-10 h-10 rounded-lg object-cover border border-slate-300 shadow-2xs hover:scale-150 transition cursor-pointer">
+                                                    </a>
+                                                {% endif %}
                                             {% else %}
                                                 <span class="text-[11px] text-slate-400 italic">No selfie captured</span>
                                             {% endif %}
@@ -590,7 +598,7 @@
                                             {{ reg.student.get_full_name|default:reg.student.username }}
                                         </td>
                                         <td class="py-3 px-4 font-mono text-slate-600 text-[11px]">
-                                            {{ reg.student.profile.roll_number|default:reg.student.username }}
+                                            {{ reg.student.profile.roll_or_emp_id|default:reg.student.username }}
                                         </td>
                                         <td class="py-3 px-4 text-slate-700">
                                             {{ reg.student.profile.department|default:"Engineering" }}

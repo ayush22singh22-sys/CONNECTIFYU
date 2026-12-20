@@ -123,7 +123,13 @@ def register_student_view(request):
         email      = request.POST.get('email', '').strip().lower()
         roll_no    = request.POST.get('roll_no', '').strip().upper()
         department = request.POST.get('department', '').strip()
-        year       = int(request.POST.get('year', 1))
+        try:
+            year = int(request.POST.get('year', 1))
+            if year not in (1, 2, 3, 4):
+                raise ValueError
+        except (ValueError, TypeError):
+            messages.error(request, "Invalid academic year. Please select 1st through 4th year.")
+            return render(request, 'registration/register.html', {'allowed_domains': allowed_domains})
         password   = request.POST.get('password', '')
 
         # ── Validation ────────────────────────────────────────────────────────
@@ -193,7 +199,7 @@ def register_student_view(request):
         whitelist_entry.save()
 
         login(request, user)
-        messages.success(request, f"Namaste {first_name}! Welcome to the College Event Management System.")
+        messages.success(request, f"Namaste {first_name}! Welcome to CONNECTIFYU.")
         return redirect('home')
 
     return render(request, 'registration/register.html', {'allowed_domains': allowed_domains})
@@ -712,7 +718,7 @@ def _notify_proposer_revision(proposal, approver, stage_title, remarks, action):
     """
     from django.core.mail import send_mail
     action_label = 'returned for Revision' if action == 'revision' else 'Rejected'
-    subject = f"[CEMS] Your Proposal '{proposal.title}' was {action_label}"
+    subject = f"[CONNECTIFYU] Your Proposal '{proposal.title}' was {action_label}"
     body = (
         f"Dear {proposal.proposer.get_full_name() or proposal.proposer.username},\n\n"
         f"Your event proposal \"{proposal.title}\" has been {action_label} at stage:\n"
@@ -720,7 +726,7 @@ def _notify_proposer_revision(proposal, approver, stage_title, remarks, action):
         f"Remarks from {approver.get_full_name() or approver.username}:\n"
         f"  {remarks}\n\n"
         f"{'Please log in, address the remarks, and resubmit for review.' if action == 'revision' else 'Please contact your HOD/Dean if you believe this is an error.'}\n\n"
-        f"-- CEMS Automated Notification"
+        f"-- CONNECTIFYU Automated Notification"
     )
     try:
         send_mail(
@@ -758,9 +764,11 @@ def publish_event_view(request, proposal_id):
         poster_file = request.FILES.get('poster_file')
         poster_preset = request.POST.get('poster_preset', '').strip()
 
-        # Regex allowlist validation for preset (Fix #9)
-        ALLOWED_PRESET_RE = re.compile(r'^(preset_[a-z0-9_]{1,40}|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https?:\/\/[a-zA-Z0-9_\-\.\/]+)$')
-        if poster_preset and not ALLOWED_PRESET_RE.match(poster_preset):
+        # Regex allowlist validation for preset (Fix #9) — supports safe HTTPS query params (e.g. Unsplash) while blocking XSS
+        ALLOWED_PRESET_RE = re.compile(
+            r'^(preset_[a-z0-9_]{1,40}|data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|https?:\/\/[a-zA-Z0-9_\-\.]+(?::\d+)?\/[a-zA-Z0-9_\-\.\/%\?=&#]*)$'
+        )
+        if not poster_file and poster_preset and not ALLOWED_PRESET_RE.match(poster_preset):
             messages.error(request, "Invalid poster preset format.")
             return redirect('publish_event', proposal_id=proposal.id)
 
@@ -863,6 +871,7 @@ def student_events_view(request):
             user_registrations[reg.event_id] = reg
 
     units = OrganizingUnit.objects.all().order_by('name')
+    upcoming_count = EventProposal.objects.filter(status__in=['APPROVED', 'COMPLETED'], start_date__gte=now).count()
 
     context = {
         'events': events_qs,
@@ -872,6 +881,7 @@ def student_events_view(request):
         'selected_unit': unit_id,
         'selected_date': date_filter,
         'total_count': events_qs.count(),
+        'upcoming_count': upcoming_count,
     }
     return render(request, 'events/student_events.html', context)
 
@@ -900,6 +910,7 @@ def event_detail_view(request, proposal_id):
         'registration': user_reg,
         'is_registered': user_reg is not None,
         'is_staff_user': is_staff_user,
+        'is_organizer': proposal.proposer == request.user or request.user.is_superuser,
         'role_choices': EventRegistration.ROLE_CHOICES,
     }
     return render(request, 'events/event_detail.html', context)
@@ -996,6 +1007,10 @@ def live_event_view(request, proposal_id):
         messages.error(request, f"Access Denied: Only the designated event coordinator ({proposal.proposer.get_full_name() or proposal.proposer.username}) is authorized to project the live attendance QR code.")
         return redirect('proposal_detail', proposal_id=proposal.id)
 
+    if proposal.status not in ['APPROVED', 'COMPLETED']:
+        messages.warning(request, "Live attendance QR can only be projected after the event is approved and published.")
+        return redirect('proposal_detail', proposal_id=proposal.id)
+
     token, seconds_left = proposal.get_rotating_qr_token()
     checkin_url = request.build_absolute_uri(f"/events/checkin/?token={token}")
     qr_data_uri = generate_qr_base64(checkin_url)
@@ -1027,18 +1042,33 @@ def rotating_qr_api_view(request, proposal_id):
     if proposal.proposer != request.user and not request.user.is_superuser:
         return JsonResponse({'error': 'Unauthorized'}, status=403)
 
+    if proposal.status not in ['APPROVED', 'COMPLETED']:
+        return JsonResponse({'error': 'Event is not published.'}, status=400)
+
     token, seconds_left = proposal.get_rotating_qr_token()
     checkin_url = request.build_absolute_uri(f"/events/checkin/?token={token}")
     qr_data_uri = generate_qr_base64(checkin_url)
 
-    registrations = proposal.registrations.all()
+    registrations = proposal.registrations.select_related('student', 'student__profile').order_by('-checked_in_at')
+    attendees_data = [
+        {
+            'name': r.student.get_full_name() or r.student.username,
+            'roll_or_email': (getattr(getattr(r.student, 'profile', None), 'roll_or_emp_id', '') or r.student.email),
+            'role_display': r.get_role_display(),
+            'status': r.status,
+            'checked_in_at': timezone.localtime(r.checked_in_at).strftime('%I:%M:%S %p') if r.checked_in_at else '--',
+        }
+        for r in registrations
+    ]
     data = {
         'token': token,
+        'checkin_url': checkin_url,
         'seconds_left': seconds_left,
         'qr_data_uri': qr_data_uri,
         'total_registered': registrations.count(),
         'checked_in': registrations.filter(status__in=['CHECKED_IN', 'VERIFIED']).count(),
         'verified': registrations.filter(status='VERIFIED').count(),
+        'attendees': attendees_data,
     }
     return JsonResponse(data)
 
@@ -1054,7 +1084,12 @@ def checkin_view(request):
         messages.error(request, "Staff members do not check in to events via QR.")
         return redirect('dashboard')
 
-    token = request.GET.get('token') or request.POST.get('token') or ''
+    token = (request.GET.get('token') or request.POST.get('token') or '').strip()
+    if 'token=' in token:
+        from urllib.parse import urlparse, parse_qs
+        parsed_token = parse_qs(urlparse(token).query).get('token', [])
+        if parsed_token:
+            token = parsed_token[0].strip()
     proposal = None
 
     if token:
@@ -1067,6 +1102,11 @@ def checkin_view(request):
 
     if request.method == 'POST':
         token = request.POST.get('token', '').strip()
+        if 'token=' in token:
+            from urllib.parse import urlparse, parse_qs
+            parsed_token = parse_qs(urlparse(token).query).get('token', [])
+            if parsed_token:
+                token = parsed_token[0].strip()
         selfie_file = request.FILES.get('selfie_image')
         selfie_data = request.POST.get('selfie_image', '').strip()
 
@@ -1078,16 +1118,35 @@ def checkin_view(request):
             messages.error(request, f"❌ {reason}")
             return render(request, 'events/checkin_selfie.html', {'proposal': proposal, 'token': token, 'expired': True})
 
+        # Validate selfie image before mutating registration
+        saved_selfie = None
+        if selfie_file:
+            saved_selfie = selfie_file
+        elif selfie_data and selfie_data.startswith('data:image/'):
+            try:
+                import base64
+                from django.core.files.base import ContentFile
+                format_part, imgstr = selfie_data.split(';base64,', 1)
+                ext = format_part.split('/')[-1].split(';')[0].lower()
+                if ext not in ('jpeg', 'jpg', 'png', 'webp'):
+                    raise ValueError("Unsupported image format")
+                saved_selfie = ContentFile(
+                    base64.b64decode(imgstr),
+                    name=f"selfie_{request.user.id}_{proposal.id}_{timezone.now().strftime('%Y%m%d%H%M%S')}.{ext}",
+                )
+            except Exception:
+                saved_selfie = None
+
+        if not saved_selfie:
+            messages.error(request, "A valid verification selfie is required to complete check-in.")
+            return render(request, 'events/checkin_selfie.html', {'proposal': proposal, 'token': token, 'expired': False})
+
         with transaction.atomic():
-            # Must be registered for this event
+            # Must be pre-registered for this event
             reg = EventRegistration.objects.select_for_update().filter(event=proposal, student=request.user).first()
             if not reg:
-                # Auto-register if configured, or check existing
-                reg, _ = EventRegistration.objects.select_for_update().get_or_create(
-                    event=proposal,
-                    student=request.user,
-                    defaults={'role': 'PARTICIPANT', 'status': 'REGISTERED'}
-                )
+                messages.error(request, f"You must register for '{proposal.title}' before checking in via QR.")
+                return redirect('event_public_detail', proposal_id=proposal.id)
 
             # Duplicate check-in block
             if reg.status in ('CHECKED_IN', 'VERIFIED'):
@@ -1098,19 +1157,7 @@ def checkin_view(request):
 
             reg.status = 'CHECKED_IN'
             reg.checked_in_at = timezone.now()
-            if selfie_file:
-                reg.selfie_image = selfie_file
-            elif selfie_data and selfie_data.startswith('data:image'):
-                try:
-                    import base64
-                    from django.core.files.base import ContentFile
-                    format_part, imgstr = selfie_data.split(';base64,')
-                    ext = format_part.split('/')[-1]
-                    reg.selfie_image = ContentFile(base64.b64decode(imgstr), name=f"selfie_{reg.id}_{timezone.now().strftime('%Y%m%d%H%M%S')}.{ext}")
-                except Exception:
-                    reg.selfie_image = selfie_data
-            elif selfie_data:
-                reg.selfie_image = selfie_data
+            reg.selfie_image = saved_selfie
             reg.save()
 
         messages.success(request, "Check-in verified via live selfie! Please complete the quick mandatory feedback below to verify your attendance.")

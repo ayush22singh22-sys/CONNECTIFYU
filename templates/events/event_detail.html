@@ -161,9 +161,15 @@
                             <i class="fa-solid fa-user-tie text-brand-600 mr-1.5"></i> Staff Coordinator View
                         </div>
                         <p>You are logged in with staff/faculty privileges. Student registration is for attendees only.</p>
-                        <a href="{% url 'live_event' proposal.id %}" class="inline-block mt-2 font-bold text-brand-600 hover:text-brand-700">
-                            Launch Projector Live QR Screen &rarr;
-                        </a>
+                        {% if is_organizer %}
+                            <a href="{% url 'live_event' proposal.id %}" class="inline-block mt-2 font-bold text-brand-600 hover:text-brand-700">
+                                Launch Projector Live QR Screen &rarr;
+                            </a>
+                        {% else %}
+                            <a href="{% url 'event_public_detail' proposal.id %}" class="inline-block mt-2 font-bold text-brand-600 hover:text-brand-700">
+                                View Event Details &rarr;
+                            </a>
+                        {% endif %}
                     </div>
                 {% elif is_registered %}
                     <!-- Already Registered View -->
@@ -185,22 +191,11 @@
                             </a>
                         {% endif %}
 
-                        <!-- Change Role Option -->
+                        <!-- Single Registration Policy & Cancel Option -->
                         {% if registration.status == 'REGISTERED' %}
-                            <form method="POST" action="{% url 'event_register' proposal.id %}" class="space-y-3 pt-2 border-t border-slate-100">
-                                {% csrf_token %}
-                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                                    Change Registration Role
-                                </label>
-                                <select name="role" class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-brand-500 focus:outline-none">
-                                    {% for val, label in role_choices %}
-                                        <option value="{{ val }}" {% if registration.role == val %}selected{% endif %}>{{ label }}</option>
-                                    {% endfor %}
-                                </select>
-                                <button type="submit" class="w-full py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs rounded-xl border border-indigo-200 transition">
-                                    Update Role
-                                </button>
-                            </form>
+                            <p class="text-[11px] text-slate-500 italic pt-2 border-t border-slate-100">
+                                <i class="fa-solid fa-lock mr-1"></i>Only one registration per student is allowed. To change your role, cancel and re-register before check-in.
+                            </p>
 
                             <!-- Cancel Registration -->
                             <form method="POST" action="{% url 'cancel_registration' proposal.id %}" onsubmit="return confirm('Are you sure you want to cancel your registration for this event?');">

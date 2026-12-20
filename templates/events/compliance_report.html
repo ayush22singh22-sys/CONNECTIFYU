@@ -198,7 +198,7 @@
         <!-- Formal Institutional Sign-Off Footer -->
         <div class="pt-8 border-t-2 border-slate-200 grid grid-cols-2 sm:grid-cols-3 gap-6 text-center text-xs">
             <div>
-                <div class="h-12 border-b border-slate-300 mb-1 flex items-end justify-center font-serif text-slate-700 italic">Prof. Rajesh Sharma</div>
+                <div class="h-12 border-b border-slate-300 mb-1 flex items-end justify-center font-serif text-slate-700 italic">{{ proposal.proposer.get_full_name|default:proposal.proposer.username }}</div>
                 <div class="font-bold text-slate-800">Event Coordinator</div>
                 <div class="text-[10px] text-slate-400">{{ proposal.organizing_unit.name }}</div>
             </div>

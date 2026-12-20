@@ -83,9 +83,15 @@
                     </p>
                 </div>
 
-                <!-- Back to Public Events Feed (Requirement 2) -->
-                <div class="text-center pt-1">
-                    <a href="{% url 'dashboard' %}" class="inline-flex items-center text-xs font-bold text-itm-muted hover:text-itm-primary transition">
+                <!-- Student Whitelisted Signup & Back to Public Events Feed -->
+                <div class="text-center space-y-2 pt-1">
+                    <div class="text-xs text-itm-muted">
+                        New student?
+                        <a href="{% url 'register' %}" class="font-bold text-itm-primary hover:text-itm-dark underline">
+                            Register with College Email &amp; Roll No
+                        </a>
+                    </div>
+                    <a href="{% url 'home' %}" class="inline-flex items-center text-xs font-bold text-itm-muted hover:text-itm-primary transition">
                         <i class="fa-solid fa-arrow-left mr-1.5 text-[10px]"></i>
                         <span>Explore Public Campus Events</span>
                     </a>

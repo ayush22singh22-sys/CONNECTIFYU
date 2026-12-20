@@ -74,9 +74,9 @@
                                 </a>
 
                                 {% if reg.status == 'REGISTERED' %}
-                                    <a href="{% url 'checkin' %}?token={{ reg.event.qr_checkin_token }}" 
+                                    <a href="{% url 'checkin' %}" 
                                        class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center">
-                                        <i class="fa-solid fa-camera mr-1.5"></i>Selfie Check-In
+                                        <i class="fa-solid fa-camera mr-1.5"></i>QR Check-In
                                     </a>
 
                                     <form method="POST" action="{% url 'cancel_registration' reg.event.id %}" onsubmit="return confirm('Cancel this registration?');" class="inline">

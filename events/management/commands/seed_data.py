@@ -227,13 +227,27 @@ class Command(BaseCommand):
             role='PARTICIPANT',
             status='REGISTERED'
         )
+        # Generate a real PNG demo selfie file so ImageField (.url) renders cleanly
+        import io
+        from PIL import Image, ImageDraw
+        from django.core.files.base import ContentFile
+
+        img = Image.new('RGB', (200, 200), color=(5, 150, 105))
+        draw = ImageDraw.Draw(img)
+        draw.ellipse((55, 35, 145, 125), fill=(255, 255, 255))
+        draw.pieslice((30, 115, 170, 240), start=180, end=360, fill=(255, 255, 255))
+        draw.text((66, 175), "Verified OK", fill=(5, 150, 105))
+        buf = io.BytesIO()
+        img.save(buf, format='PNG')
+        demo_selfie_file = ContentFile(buf.getvalue(), name='demo_selfie_student2.png')
+
         reg2 = EventRegistration.objects.create(
             event=event_published,
             student=created_users['student2'],
             role='VOLUNTEER',
             status='VERIFIED',
             checked_in_at=now - timedelta(hours=1),
-            selfie_image='data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="%23059669"/><text x="50" y="55" font-size="11" fill="white" text-anchor="middle">Selfie OK</text></svg>'
+            selfie_image=demo_selfie_file,
         )
         EventFeedback.objects.create(
             registration=reg2,
