@@ -1,0 +1,199 @@
+{% extends 'base.html' %}
+
+{% block title %}My Profile - {{ user.get_full_name|default:user.username }} - CONNECTIFYU{% endblock %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-6">
+
+    <!-- Top Breadcrumb -->
+    <div class="flex items-center justify-between text-xs text-itm-muted">
+        <a href="{% url 'dashboard' %}" class="hover:text-itm-primary font-semibold flex items-center">
+            <i class="fa-solid fa-arrow-left mr-1.5"></i>Back to Dashboard
+        </a>
+        <span class="px-2.5 py-0.5 rounded-full bg-itm-tutu text-itm-plum border border-itm-border font-bold text-[10px] uppercase tracking-wider">
+            Official Institutional Profile
+        </span>
+    </div>
+
+    <!-- Hero Profile Card -->
+    <div class="bg-white rounded-2xl border border-itm-snuff shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-r from-itm-dark via-[#144943] to-itm-primary p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center sm:items-start gap-6">
+            <!-- Profile Photo -->
+            <div class="relative shrink-0">
+                {% if current_photo %}
+                    <a href="{{ current_photo.url }}" target="_blank" title="Open full-size photo">
+                        <img src="{{ current_photo.url }}" alt="{{ user.get_full_name|default:user.username }}"
+                             class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl object-cover border-4 border-white/90 shadow-lg bg-slate-100">
+                    </a>
+                {% else %}
+                    <div class="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-white/15 border-4 border-white/40 flex items-center justify-center text-4xl font-black text-amber-300 shadow-lg uppercase">
+                        {{ user.first_name|default:user.username|slice:":1" }}
+                    </div>
+                {% endif %}
+                <span class="absolute -bottom-2 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-amber-400 text-slate-950 shadow-sm">
+                    {% if is_student %}ID Photo{% else %}Staff Photo{% endif %}
+                </span>
+            </div>
+
+            <!-- Identity Summary -->
+            <div class="text-center sm:text-left space-y-2 flex-grow">
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <h1 class="text-2xl sm:text-3xl font-black tracking-tight">
+                        {{ user.get_full_name|default:user.username }}
+                    </h1>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/15 border border-white/25 text-itm-tutu">
+                        {{ user_profile.get_role_display|default:'Member' }}
+                    </span>
+                </div>
+
+                <div class="text-xs sm:text-sm text-itm-tutu/90 font-medium space-y-1">
+                    <div>
+                        <i class="fa-solid fa-building-columns mr-1.5 text-amber-300"></i>
+                        {{ user_profile.department|default:'Institute of Technology and Management, Gwalior' }}
+                    </div>
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-x-4 gap-y-1 text-xs">
+                        <span class="font-mono"><i class="fa-solid fa-id-badge mr-1 text-itm-secondary"></i>{% if student_profile %}{{ student_profile.roll_number }}{% else %}{{ user_profile.roll_or_emp_id|default:user.username }}{% endif %}</span>
+                        <span><i class="fa-solid fa-envelope mr-1 text-itm-secondary"></i>{{ user.email|default:'Not set' }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Role Stats Strip -->
+        <div class="grid grid-cols-3 divide-x divide-slate-100 bg-slate-50/70 border-b border-itm-snuff text-center">
+            {% if is_student %}
+                <div class="p-4">
+                    <div class="text-2xl font-black text-slate-900">{{ stats.registered }}</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Registered Events</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-2xl font-black text-emerald-700">{{ stats.verified }}</div>
+                    <div class="text-[10px] uppercase font-bold text-emerald-700 tracking-wider">Verified Attendance</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-2xl font-black text-rose-700">{{ stats.flagged }}</div>
+                    <div class="text-[10px] uppercase font-bold text-rose-700 tracking-wider">Flagged / Rejected</div>
+                </div>
+            {% else %}
+                <div class="p-4">
+                    <div class="text-2xl font-black text-slate-900">{{ stats.proposals_filed }}</div>
+                    <div class="text-[10px] uppercase font-bold text-slate-500 tracking-wider">Proposals Filed</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-2xl font-black text-emerald-700">{{ stats.published }}</div>
+                    <div class="text-[10px] uppercase font-bold text-emerald-700 tracking-wider">Published Events</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-2xl font-black text-amber-700">{{ stats.pending_reviews }}</div>
+                    <div class="text-[10px] uppercase font-bold text-amber-700 tracking-wider">Pending Reviews</div>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Details & Edit Profile Form -->
+        <div class="p-6 sm:p-8 grid grid-cols-1 md:grid-cols-12 gap-6">
+            <!-- Read-only Institutional Details -->
+            <div class="md:col-span-5 space-y-3">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">
+                    Institutional Details
+                </h2>
+                <div class="space-y-2.5 text-xs">
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Username</span>
+                        <span class="font-mono font-bold text-slate-800">{{ user.username }}</span>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">
+                            {% if is_student %}Roll Number &amp; Academic Year{% else %}Employee ID &amp; Designation{% endif %}
+                        </span>
+                        {% if student_profile %}
+                            <span class="font-bold text-slate-800 font-mono">{{ student_profile.roll_number }}</span>
+                            <span class="text-slate-500"> &bull; {{ student_profile.get_year_display }}</span>
+                        {% else %}
+                            <span class="font-bold text-slate-800 font-mono">{{ user_profile.roll_or_emp_id|default:'N/A' }}</span>
+                            {% if staff_profile.designation %}
+                                <span class="block text-[11px] text-slate-500 mt-0.5">{{ staff_profile.designation }}</span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Email Address</span>
+                        <span class="font-semibold text-slate-800">{{ user.email|default:'Not set' }}</span>
+                    </div>
+                    <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                        <span class="block text-[10px] font-bold uppercase text-slate-400">Role Status</span>
+                        <span class="font-semibold text-emerald-700">{{ user_profile.get_role_display|default:'Member' }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Editable Photo & Contact Form -->
+            <div class="md:col-span-7 space-y-4">
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-500 border-b border-slate-100 pb-2">
+                    Update Profile Photo &amp; Contact
+                </h2>
+
+                <form method="POST" enctype="multipart/form-data" class="space-y-4">
+                    {% csrf_token %}
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">
+                            Upload New Profile Photo
+                            <span class="font-normal text-slate-400">(PNG, JPG, WEBP &bull; max 5 MB)</span>
+                        </label>
+                        <div class="p-4 border-2 border-dashed border-itm-border rounded-xl bg-itm-tutu/30 flex items-center gap-4">
+                            <img id="profilePhotoPreview"
+                                 src="{% if current_photo %}{{ current_photo.url }}{% endif %}"
+                                 alt="Preview"
+                                 class="{% if not current_photo %}hidden{% endif %} w-16 h-16 rounded-xl object-cover border border-itm-primary shrink-0">
+                            <div class="flex-grow space-y-1">
+                                <input type="file" name="profile_photo" id="profilePhotoInput" accept="image/png,image/jpeg,image/webp"
+                                       onchange="previewProfilePhoto(this)"
+                                       class="text-xs w-full file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-itm-primary file:text-white hover:file:bg-itm-dark cursor-pointer">
+                                {% if is_student %}
+                                    <p class="text-[10px] text-slate-500">
+                                        This reference photo appears side-by-side with your live selfie for faculty attendance cross-check.
+                                    </p>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Phone Number</label>
+                        <input type="text" name="phone" value="{{ user_profile.phone|default:'' }}" placeholder="+91 98765 43210"
+                               class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-itm-primary/30 focus:border-itm-primary focus:outline-none">
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2">
+                        <a href="{% url 'dashboard' %}" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">
+                            Cancel
+                        </a>
+                        <button type="submit" class="px-5 py-2.5 bg-itm-primary hover:bg-itm-dark text-white text-xs font-bold rounded-xl shadow-sm transition flex items-center space-x-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span>Save Profile Changes</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function previewProfilePhoto(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = document.getElementById('profilePhotoPreview');
+                if (img) {
+                    img.src = e.target.result;
+                    img.classList.remove('hidden');
+                }
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+</script>
+{% endblock %}

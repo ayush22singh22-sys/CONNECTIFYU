@@ -30,6 +30,56 @@
                 <p class="text-[11px] text-rose-700 leading-relaxed">
                     This QR code was captured earlier and has expired. To eliminate proxy attendance, the projected QR rotates dynamically every 20 seconds. Please scan the current code displayed on the auditorium screen.
                 </p>
+                <div class="pt-1.5">
+                    <a href="{% url 'checkin' %}" class="inline-flex items-center px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-[11px] transition">
+                        <i class="fa-solid fa-qrcode mr-1.5"></i>Scan Fresh QR Code
+                    </a>
+                </div>
+            </div>
+        {% endif %}
+
+        {% if not proposal %}
+            <!-- Step 1: In-App Camera QR Scanner (Live Rear Camera + Photo Snap Fallback for HTTP Phones) -->
+            <div class="p-4 bg-itm-tutu/60 border-2 border-itm-border rounded-2xl text-left space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="text-xs font-extrabold text-itm-dark uppercase tracking-wider flex items-center">
+                        <i class="fa-solid fa-qrcode text-itm-primary mr-1.5 text-sm"></i>
+                        <span>Scan Event QR Code</span>
+                    </div>
+                    <span class="text-[10px] font-bold text-itm-primary bg-white px-2 py-0.5 rounded-full border border-itm-border">Step 1</span>
+                </div>
+
+                <!-- Live QR Scanner Viewport (hidden until started) -->
+                <div id="qrScannerContainer" class="hidden space-y-2">
+                    <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-950 border-2 border-itm-primary"></div>
+                    <button type="button" onclick="stopQrScanner()" class="w-full py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded-xl text-xs transition">
+                        <i class="fa-solid fa-stop mr-1"></i>Stop QR Scanner
+                    </button>
+                </div>
+
+                <!-- Status feedback for QR scan -->
+                <div id="qrScanStatus" class="hidden p-2.5 rounded-xl text-[11px] font-semibold"></div>
+
+                <!-- Scan Buttons -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button type="button" id="startQrScanBtn" onclick="startQrScanner()"
+                            class="py-2.5 px-3 bg-itm-primary hover:bg-itm-dark text-white font-bold rounded-xl text-xs shadow-sm transition flex items-center justify-center space-x-1.5">
+                        <i class="fa-solid fa-camera"></i>
+                        <span>Live QR Scanner</span>
+                    </button>
+
+                    <label for="qrFileInput"
+                           class="py-2.5 px-3 bg-white hover:bg-slate-50 text-itm-dark border-2 border-itm-primary/40 font-bold rounded-xl text-xs shadow-2xs transition flex items-center justify-center space-x-1.5 cursor-pointer">
+                        <i class="fa-solid fa-image text-itm-primary"></i>
+                        <span>Snap / Upload QR</span>
+                    </label>
+                    <input type="file" id="qrFileInput" accept="image/*" capture="environment" class="hidden">
+                </div>
+
+                <p class="text-[10px] text-slate-500 leading-relaxed">
+                    <i class="fa-solid fa-circle-info text-itm-primary mr-1"></i>
+                    On HTTPS/laptop, use <strong>Live QR Scanner</strong>. On a phone over local Wi-Fi (<code>http://</code>), tap <strong>Snap / Upload QR</strong> to scan with your phone camera!
+                </p>
             </div>
         {% endif %}
 
@@ -38,9 +88,13 @@
             <!-- Fix #25: Single conditionally rendered token input -->
             {% if proposal %}
                 <input type="hidden" name="token" id="selfieToken" value="{{ token }}">
+                <div class="flex items-center justify-between text-[11px] bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-emerald-900">
+                    <span class="font-bold"><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>QR Code Verified — Step 2: Take Selfie</span>
+                    <a href="{% url 'checkin' %}" class="font-bold text-itm-primary hover:underline">Re-scan</a>
+                </div>
             {% else %}
                 <div class="text-left">
-                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Check-in Token / QR Key</label>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Or Paste Check-in Token / QR Key</label>
                     <input type="text" name="token" id="selfieToken" required value="{{ token }}" placeholder="Paste live token or scanned check-in URL" 
                            class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:outline-none">
                     <p class="text-[10px] text-slate-400 mt-1">
@@ -98,7 +152,7 @@
 
             <!-- Fallback for testing environments / device camera capture -->
             <div class="pt-3 border-t border-slate-100 text-left">
-                <details class="text-xs text-slate-500">
+                <details id="fallbackDetails" class="text-xs text-slate-500">
                     <summary class="cursor-pointer font-semibold hover:text-slate-700 text-[11px]">
                         Camera not opening in browser? Use device camera capture
                     </summary>
@@ -121,8 +175,13 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<!-- Lightweight QR code scanner library (supports live camera + photo file decode) -->
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
     let videoStream = null;
+    let html5QrScanner = null;
+    let isQrScanning = false;
+
     const video = document.getElementById('webcam');
     const canvas = document.getElementById('snapshotCanvas');
     const selfieInput = document.getElementById('selfieDataInput');
@@ -130,9 +189,128 @@
     const snapBtn = document.getElementById('snapBtn');
     const retakeControls = document.getElementById('retakeControls');
     const fallbackFileInput = document.getElementById('fallbackFileInput');
+    const fallbackDetails = document.getElementById('fallbackDetails');
+    const qrFileInput = document.getElementById('qrFileInput');
+    const qrStatus = document.getElementById('qrScanStatus');
+    const qrContainer = document.getElementById('qrScannerContainer');
+    const hasProposal = {% if proposal %}true{% else %}false{% endif %};
+
+    function showQrStatus(msg, isError) {
+        if (!qrStatus) return;
+        qrStatus.textContent = msg;
+        qrStatus.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border', 'border-emerald-200', 'bg-rose-50', 'text-rose-800', 'border-rose-200');
+        if (isError) {
+            qrStatus.classList.add('bg-rose-50', 'text-rose-800', 'border', 'border-rose-200');
+        } else {
+            qrStatus.classList.add('bg-emerald-50', 'text-emerald-800', 'border', 'border-emerald-200');
+        }
+    }
+
+    function extractTokenFromScan(decodedText) {
+        const text = (decodedText || '').trim();
+        if (text.includes('token=')) {
+            try {
+                const url = new URL(text);
+                const t = url.searchParams.get('token');
+                if (t) return t.trim();
+            } catch (e) {
+                const m = text.match(/[?&]token=([^&]+)/);
+                if (m) return decodeURIComponent(m[1]).trim();
+            }
+        }
+        return text;
+    }
+
+    function handleQrDecoded(decodedText) {
+        const token = extractTokenFromScan(decodedText);
+        if (!token) {
+            showQrStatus('Could not read a valid token from that QR code.', true);
+            return;
+        }
+        showQrStatus('QR Code detected! Opening check-in selfie step...', false);
+        const tokenField = document.getElementById('selfieToken');
+        if (tokenField) tokenField.value = token;
+        stopQrScanner().finally(() => {
+            window.location.href = `/events/checkin/?token=${encodeURIComponent(token)}`;
+        });
+    }
+
+    function stopSelfieCamera() {
+        if (videoStream) {
+            videoStream.getTracks().forEach(t => t.stop());
+            videoStream = null;
+        }
+    }
+
+    async function startQrScanner() {
+        if (typeof Html5Qrcode === 'undefined') {
+            showQrStatus('QR scanner library could not load (check internet). Use Snap / Upload QR or paste the token.', true);
+            return;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showQrStatus('Live camera needs HTTPS or localhost. On phone Wi-Fi HTTP, tap "Snap / Upload QR" instead!', true);
+            return;
+        }
+        stopSelfieCamera();
+        try {
+            if (qrContainer) qrContainer.classList.remove('hidden');
+            if (!html5QrScanner) {
+                html5QrScanner = new Html5Qrcode('qr-reader');
+            }
+            if (isQrScanning) return;
+            isQrScanning = true;
+            showQrStatus('Point your camera at the rotating QR code on the projector...', false);
+            await html5QrScanner.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                (decodedText) => handleQrDecoded(decodedText),
+                () => {}
+            );
+        } catch (err) {
+            isQrScanning = false;
+            console.warn('QR camera failed:', err);
+            if (qrContainer) qrContainer.classList.add('hidden');
+            showQrStatus('Camera blocked or unavailable. Tap "Snap / Upload QR" to scan with your phone camera!', true);
+        }
+    }
+
+    async function stopQrScanner() {
+        if (html5QrScanner && isQrScanning) {
+            try {
+                await html5QrScanner.stop();
+            } catch (e) {}
+            isQrScanning = false;
+        }
+        if (qrContainer) qrContainer.classList.add('hidden');
+    }
+
+    if (qrFileInput) {
+        qrFileInput.addEventListener('change', async function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            if (typeof Html5Qrcode === 'undefined') {
+                showQrStatus('QR decoder library unavailable (check internet connection).', true);
+                return;
+            }
+            showQrStatus('Reading QR code from image...', false);
+            try {
+                const fileScanner = html5QrScanner || new Html5Qrcode('qr-reader');
+                const decodedText = await fileScanner.scanFile(file, false);
+                handleQrDecoded(decodedText);
+            } catch (err) {
+                console.warn('QR file scan failed:', err);
+                showQrStatus('No QR code found in that photo. Try holding the camera closer and straight at the screen.', true);
+            } finally {
+                qrFileInput.value = '';
+            }
+        });
+    }
 
     async function startCamera() {
         try {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Insecure context or unsupported camera API');
+            }
             placeholder.classList.remove('hidden');
             videoStream = await navigator.mediaDevices.getUserMedia({
                 video: {
@@ -148,9 +326,11 @@
             console.warn("Camera access failed or unavailable:", err);
             placeholder.innerHTML = `
                 <i class="fa-solid fa-camera-slash text-2xl text-amber-400"></i>
-                <p class="text-xs font-semibold text-slate-200">Camera preview unavailable</p>
-                <p class="text-[11px] text-slate-400">Please enable camera permissions or use the device camera capture below.</p>
+                <p class="text-xs font-semibold text-slate-200">Live browser camera unavailable</p>
+                <p class="text-[11px] text-slate-400">Use the native device camera capture below to snap your selfie!</p>
             `;
+            // Automatically expand the mobile fallback so phone users aren't stuck
+            if (fallbackDetails) fallbackDetails.open = true;
         }
     }
 
@@ -215,6 +395,23 @@
         });
     }
 
-    window.addEventListener('DOMContentLoaded', startCamera);
+    window.addEventListener('DOMContentLoaded', () => {
+        // Only auto-start front selfie camera immediately once a QR token is loaded
+        if (hasProposal) {
+            startCamera();
+        } else {
+            placeholder.innerHTML = `
+                <i class="fa-solid fa-arrow-up text-2xl text-indigo-400"></i>
+                <p class="text-xs font-semibold text-slate-200">Step 1: Scan the event QR code above first</p>
+                <p class="text-[11px] text-slate-400">Or click below if you already pasted a token.</p>
+                <button type="button" onclick="startCamera()" class="mt-1 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg">
+                    Open Front Camera
+                </button>
+            `;
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                if (fallbackDetails) fallbackDetails.open = true;
+            }
+        }
+    });
 </script>
 {% endblock %}

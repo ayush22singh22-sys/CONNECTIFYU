@@ -69,6 +69,11 @@ class StaffProfile(models.Model):
         null=True, blank=True, related_name='staff_members',
         help_text='Primary department/club this staff belongs to'
     )
+    profile_photo    = models.ImageField(
+        upload_to='staff_photos/',
+        null=True, blank=True,
+        help_text='Official staff profile photo'
+    )
 
     def __str__(self):
         return f"{self.user.get_full_name() or self.user.username} — {self.designation}"

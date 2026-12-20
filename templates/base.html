@@ -180,20 +180,27 @@
                             {% endif %}
                         </nav>
 
-                        <!-- User Profile Card -->
-                        <div class="flex items-center space-x-2.5 bg-itm-tutu/60 px-3 py-1.5 rounded-lg border border-itm-border">
-                            <div class="w-8 h-8 rounded-full bg-itm-primary text-white flex items-center justify-center font-bold text-xs uppercase shadow-inner">
-                                {{ user.first_name|default:user.username|slice:":1" }}
-                            </div>
+                        <!-- User Profile Card (Clickable -> Personal Profile Page) -->
+                        <a href="{% url 'profile' %}" title="View &amp; Edit My Profile"
+                           class="flex items-center space-x-2.5 bg-itm-tutu/60 hover:bg-itm-tutu px-3 py-1.5 rounded-lg border border-itm-border hover:border-itm-primary transition group">
+                            {% if user.student_profile.profile_photo %}
+                                <img src="{{ user.student_profile.profile_photo.url }}" alt="{{ user.get_full_name|default:user.username }}" class="w-8 h-8 rounded-full object-cover border border-itm-primary shadow-xs shrink-0">
+                            {% elif user.staff_profile.profile_photo %}
+                                <img src="{{ user.staff_profile.profile_photo.url }}" alt="{{ user.get_full_name|default:user.username }}" class="w-8 h-8 rounded-full object-cover border border-itm-primary shadow-xs shrink-0">
+                            {% else %}
+                                <div class="w-8 h-8 rounded-full bg-itm-primary text-white flex items-center justify-center font-bold text-xs uppercase shadow-inner shrink-0">
+                                    {{ user.first_name|default:user.username|slice:":1" }}
+                                </div>
+                            {% endif %}
                             <div class="text-left hidden sm:block">
-                                <div class="text-xs font-black text-[#212529] leading-tight">
+                                <div class="text-xs font-black text-[#212529] group-hover:text-itm-primary leading-tight transition">
                                     {{ user.get_full_name|default:user.username }}
                                 </div>
                                 <div class="text-[10px] font-bold text-itm-plum uppercase tracking-wider">
                                     {{ user.profile.get_role_display|default:'User' }}
                                 </div>
                             </div>
-                        </div>
+                        </a>
 
                         <!-- Fix #12: Logout via POST Form with CSRF -->
                         <form method="POST" action="{% url 'logout' %}" class="inline">

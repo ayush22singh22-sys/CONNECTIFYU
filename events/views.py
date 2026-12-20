@@ -1338,6 +1338,102 @@ def compliance_report_view(request, proposal_id):
     return render(request, 'events/compliance_report.html', context)
 
 
+# --- Member Profile Page ---
+
+@login_required
+def profile_view(request):
+    """
+    Personal profile page for every member (Students, Faculty, HODs, Deans, Director, Superadmin).
+    Allows updating phone number and official profile photo (<=5MB, Pillow-verified).
+    """
+    user = request.user
+    user_profile = getattr(user, 'profile', None)
+    student_profile = getattr(user, 'student_profile', None)
+    staff_profile = getattr(user, 'staff_profile', None)
+    role = user_profile.role if user_profile else 'STUDENT'
+    is_student_user = not user.is_staff or role == 'STUDENT'
+
+    if request.method == 'POST':
+        phone = request.POST.get('phone', '').strip()[:20]
+        uploaded_photo = request.FILES.get('profile_photo')
+
+        if uploaded_photo:
+            if uploaded_photo.size > 5 * 1024 * 1024:
+                messages.error(request, "Profile photo must be under 5 MB.")
+                return redirect('profile')
+            try:
+                img = Image.open(uploaded_photo)
+                img.verify()
+                uploaded_photo.seek(0)
+            except Exception:
+                messages.error(request, "Invalid image file. Please upload a valid PNG, JPG, or WEBP photo.")
+                return redirect('profile')
+
+        if user_profile:
+            user_profile.phone = phone
+            user_profile.save(update_fields=['phone'])
+
+        if is_student_user:
+            if not student_profile:
+                roll_fallback = (user_profile.roll_or_emp_id if user_profile and user_profile.roll_or_emp_id else user.username).upper()
+                if not StudentProfile.objects.filter(roll_number=roll_fallback).exists():
+                    student_profile = StudentProfile.objects.create(
+                        user=user,
+                        roll_number=roll_fallback,
+                        department=user_profile.department if user_profile else '',
+                    )
+            if student_profile:
+                student_profile.phone = phone
+                if uploaded_photo:
+                    student_profile.profile_photo = uploaded_photo
+                student_profile.save()
+        else:
+            if not staff_profile:
+                staff_profile = StaffProfile.objects.create(
+                    user=user,
+                    designation=user_profile.get_role_display() if user_profile else 'Staff',
+                )
+            if uploaded_photo:
+                staff_profile.profile_photo = uploaded_photo
+                staff_profile.save()
+
+        messages.success(request, "Your profile has been updated successfully.")
+        return redirect('profile')
+
+    stats = {}
+    if is_student_user:
+        regs = EventRegistration.objects.filter(student=user)
+        stats = {
+            'registered': regs.count(),
+            'verified': regs.filter(status='VERIFIED').count(),
+            'flagged': regs.filter(status='FLAGGED').count(),
+        }
+    else:
+        my_props = EventProposal.objects.filter(proposer=user)
+        under_review = EventProposal.objects.filter(status='UNDER_REVIEW')
+        stats = {
+            'proposals_filed': my_props.count(),
+            'published': my_props.filter(status__in=['APPROVED', 'COMPLETED']).count(),
+            'pending_reviews': sum(1 for p in under_review if p.is_awaiting_user(user)),
+        }
+
+    current_photo = None
+    if student_profile and student_profile.profile_photo:
+        current_photo = student_profile.profile_photo
+    elif staff_profile and staff_profile.profile_photo:
+        current_photo = staff_profile.profile_photo
+
+    context = {
+        'user_profile': user_profile,
+        'student_profile': student_profile,
+        'staff_profile': staff_profile,
+        'is_student': is_student_user,
+        'current_photo': current_photo,
+        'stats': stats,
+    }
+    return render(request, 'events/profile.html', context)
+
+
 # --- Superadmin User & Entity Database Manager ---
 
 @login_required

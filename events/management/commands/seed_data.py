@@ -127,10 +127,41 @@ class Command(BaseCommand):
                     defaults={'name': f"{first} {last}", 'department': dept, 'year': 1, 'is_used': True}
                 )
             else:
-                StaffProfile.objects.get_or_create(
+                stf, _ = StaffProfile.objects.get_or_create(
                     user=user,
                     defaults={'designation': f"{role} — {dept}"}
                 )
+                if not stf.profile_photo:
+                    import io as _io
+                    from PIL import Image as _Image, ImageDraw as _ImageDraw
+                    from django.core.files.base import ContentFile as _ContentFile
+
+                    palette = [
+                        (16, 52, 48),   # ITM Dark Pine
+                        (23, 120, 107), # ITM Deep Teal
+                        (30, 58, 138),  # Navy
+                        (88, 28, 135),  # Deep Plum
+                        (136, 19, 55),  # Crimson
+                    ]
+                    idx = sum(ord(c) for c in username) % len(palette)
+                    bg = palette[idx]
+                    card = _Image.new('RGB', (240, 280), color=(248, 250, 252))
+                    d = _ImageDraw.Draw(card)
+                    d.rectangle((0, 0, 240, 42), fill=bg)
+                    d.text((16, 14), "ITM FACULTY / STAFF", fill=(252, 211, 77))
+                    d.ellipse((78, 62, 162, 146), fill=bg)
+                    d.pieslice((38, 152, 202, 290), start=180, end=360, fill=bg)
+                    d.rectangle((0, 232, 240, 280), fill=(15, 23, 42))
+                    d.text((16, 242), f"{first} {last}"[:24], fill=(255, 255, 255))
+                    d.text((16, 258), roll_or_emp[:24], fill=(110, 231, 183))
+
+                    buf = _io.BytesIO()
+                    card.save(buf, format='PNG')
+                    stf.profile_photo.save(
+                        f"staff_{username}.png",
+                        _ContentFile(buf.getvalue()),
+                        save=True,
+                    )
 
             created_users[username] = user
 

@@ -61,9 +61,13 @@ class StudentProfileAdmin(admin.ModelAdmin):
 
 @admin.register(StaffProfile)
 class StaffProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'designation', 'organizing_unit')
+    list_display = ('user', 'designation', 'organizing_unit', 'has_profile_photo')
     list_filter = ('organizing_unit',)
     search_fields = ('user__username', 'user__first_name', 'user__last_name', 'designation')
+
+    @admin.display(boolean=True, description='Photo')
+    def has_profile_photo(self, obj):
+        return bool(obj.profile_photo)
 
 
 @admin.register(UserProfile)
